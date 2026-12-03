@@ -556,161 +556,6 @@ async function changeTableTimer(table, action) {
     }
 }
 
-const VIRTUAL_KEYBOARD_LAYOUTS = {
-    he: {
-        label: "עב",
-        rows: [
-            ["/", "'", "ק", "ר", "א", "ט", "ו", "ן", "ם", "פ"],
-            ["ש", "ד", "ג", "כ", "ע", "י", "ח", "ל", "ך"],
-            ["ז", "ס", "ב", "ה", "נ", "מ", "צ", "ת", "ץ"]
-        ]
-    },
-    en: {
-        label: "EN",
-        shiftable: true,
-        rows: [
-            ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
-            ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
-            ["z", "x", "c", "v", "b", "n", "m"]
-        ]
-    },
-    ar: {
-        label: "عر",
-        rows: [
-            ["ج", "ح", "خ", "ه", "ع", "غ", "ف", "ق", "ث", "ص", "ض"],
-            ["ة", "ك", "م", "ن", "ت", "ا", "ل", "ب", "ي", "س", "ش"],
-            ["ى", "و", "ر", "ز", "د", "ذ", "ط", "ظ", "ء"]
-        ]
-    }
-};
-
-function openVirtualKeyboard(targetInput, options) {
-    const container = options && options.container;
-    const onDone = options && options.onDone;
-    const langOrder = ["ar", "he", "en"];
-    let langIndex = 0;
-    let shiftOn = false;
-
-    let overlay = null;
-    const kb = document.createElement("div");
-    kb.style.cssText = container
-        ? "background:#111827;border:1px solid #374151;border-radius:10px;padding:10px;width:100%;"
-        : "background:#1f2937;border-top:1px solid #374151;" +
-          "border-radius:16px 16px 0 0;padding:14px;width:100%;max-width:480px;";
-
-    const keysWrap = document.createElement("div");
-    keysWrap.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-bottom:8px;";
-
-    function makeKey(label, onClick, flex) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.textContent = label;
-        btn.style.cssText =
-            "flex:" + (flex || 1) + ";padding:12px 0;background:#374151;color:white;" +
-            "font-weight:bold;font-size:15px;border-radius:6px;";
-        btn.addEventListener("click", function(event) {
-            event.preventDefault();
-            onClick();
-        });
-        return btn;
-    }
-
-    function insertChar(ch) {
-        const start = targetInput.selectionStart !== null ? targetInput.selectionStart : targetInput.value.length;
-        const end = targetInput.selectionEnd !== null ? targetInput.selectionEnd : targetInput.value.length;
-        const value = targetInput.value;
-        targetInput.value = value.slice(0, start) + ch + value.slice(end);
-        const pos = start + ch.length;
-        targetInput.focus();
-        targetInput.setSelectionRange(pos, pos);
-        targetInput.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-
-    function backspace() {
-        const start = targetInput.selectionStart !== null ? targetInput.selectionStart : targetInput.value.length;
-        const end = targetInput.selectionEnd !== null ? targetInput.selectionEnd : targetInput.value.length;
-        const value = targetInput.value;
-        const newStart = start === end ? Math.max(0, start - 1) : start;
-        targetInput.value = value.slice(0, newStart) + value.slice(end);
-        targetInput.focus();
-        targetInput.setSelectionRange(newStart, newStart);
-        targetInput.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-
-    function render() {
-        keysWrap.innerHTML = "";
-        const layout = VIRTUAL_KEYBOARD_LAYOUTS[langOrder[langIndex]];
-
-        layout.rows.forEach(function(row) {
-            const rowEl = document.createElement("div");
-            rowEl.style.cssText = "display:flex;gap:5px;justify-content:center;";
-            row.forEach(function(ch) {
-                const label = (layout.shiftable && shiftOn) ? ch.toUpperCase() : ch;
-                rowEl.appendChild(makeKey(label, function() { insertChar(label); }));
-            });
-            keysWrap.appendChild(rowEl);
-        });
-
-        const bottomRow = document.createElement("div");
-        bottomRow.style.cssText = "display:flex;gap:5px;justify-content:center;";
-
-        if (layout.shiftable) {
-            const shiftBtn = makeKey("⇧", function() {
-                shiftOn = !shiftOn;
-                render();
-            }, 1.4);
-            if (shiftOn) shiftBtn.style.background = "#2563eb";
-            bottomRow.appendChild(shiftBtn);
-        }
-
-        bottomRow.appendChild(makeKey("🌐 " + layout.label, function() {
-            langIndex = (langIndex + 1) % langOrder.length;
-            render();
-        }, 1.6));
-
-        bottomRow.appendChild(makeKey("␣", function() { insertChar(" "); }, 4));
-        bottomRow.appendChild(makeKey("⌫", backspace, 1.4));
-        keysWrap.appendChild(bottomRow);
-    }
-
-    render();
-    kb.appendChild(keysWrap);
-
-    const doneBtn = document.createElement("button");
-    doneBtn.type = "button";
-    doneBtn.textContent = "✓ סיום";
-    doneBtn.style.cssText =
-        "width:100%;padding:12px;background:#16a34a;color:white;font-weight:bold;border-radius:6px;";
-    kb.appendChild(doneBtn);
-
-    if (container) {
-        doneBtn.addEventListener("click", function() {
-            container.innerHTML = "";
-            container.style.display = "none";
-            if (onDone) onDone();
-        });
-        container.innerHTML = "";
-        container.appendChild(kb);
-        container.style.display = "block";
-        return;
-    }
-
-    overlay = document.createElement("div");
-    overlay.style.cssText =
-        "position:fixed;inset:0;background:rgba(0,0,0,.5);" +
-        "display:flex;align-items:flex-end;justify-content:center;" +
-        "z-index:2000;";
-    doneBtn.addEventListener("click", function() {
-        overlay.remove();
-        if (onDone) onDone();
-    });
-    overlay.appendChild(kb);
-    overlay.addEventListener("click", function(event) {
-        if (event.target === overlay) overlay.remove();
-    });
-    document.body.appendChild(overlay);
-}
-
 function customConfirm(message) {
     return new Promise(function(resolve) {
         const overlay = document.createElement("div");
@@ -998,58 +843,21 @@ function openEditTableModal(table, players) {
     title.textContent = "✏️ עריכת שולחן " + table.table_number;
     box.appendChild(title);
 
-    const nameHeaderRow = document.createElement("div");
-    nameHeaderRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;";
-    box.appendChild(nameHeaderRow);
-
     const nameLabel = document.createElement("div");
-    nameLabel.style.cssText = "font-weight:bold;white-space:nowrap;";
+    nameLabel.style.cssText = "font-weight:bold;margin-bottom:10px;";
     nameLabel.textContent = "שמות שחקנים";
-    nameHeaderRow.appendChild(nameLabel);
-
-    const keyboardBtn = document.createElement("button");
-    keyboardBtn.type = "button";
-    keyboardBtn.textContent = "⌨️";
-    keyboardBtn.style.cssText =
-        "padding:7px 10px;background:#374151;color:white;font-size:18px;";
-    nameHeaderRow.appendChild(keyboardBtn);
+    box.appendChild(nameLabel);
 
     const namesContainer = document.createElement("div");
     box.appendChild(namesContainer);
-
-    let activeNameInput = null;
-
-    function trackActiveInput(input) {
-        input.addEventListener("focus", function() {
-            activeNameInput = input;
-        });
-    }
 
     const nameInputs = players.map(function(player) {
         const input = document.createElement("input");
         input.type = "text";
         input.value = player.player_name;
-        input.inputMode = "none";
         input.style.cssText = "width:100%;margin-bottom:10px;";
-        trackActiveInput(input);
         namesContainer.appendChild(input);
         return { id: player.id, input: input, original: player.player_name };
-    });
-
-    activeNameInput = nameInputs.length > 0 ? nameInputs[0].input : null;
-
-    const keyboardSlot = document.createElement("div");
-    keyboardSlot.style.cssText = "display:none;margin-bottom:10px;";
-    box.appendChild(keyboardSlot);
-
-    keyboardBtn.addEventListener("click", function() {
-        if (keyboardSlot.style.display === "block") {
-            keyboardSlot.innerHTML = "";
-            keyboardSlot.style.display = "none";
-            return;
-        }
-        if (!activeNameInput) return;
-        openVirtualKeyboard(activeNameInput, { container: keyboardSlot });
     });
 
     const removedPlayerIds = [];
@@ -1064,12 +872,9 @@ function openEditTableModal(table, players) {
         const input = document.createElement("input");
         input.type = "text";
         input.placeholder = "שם שחקן חדש";
-        input.inputMode = "none";
         input.style.cssText = "width:100%;margin-bottom:10px;";
-        trackActiveInput(input);
         namesContainer.appendChild(input);
         nameInputs.push({ id: null, input: input, original: "" });
-        activeNameInput = input;
         input.focus();
     });
     box.appendChild(addPlayerBtn);
@@ -1676,16 +1481,11 @@ updateGameTableTimer();
 }
         
         details.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
-                <div style="font-weight:bold;white-space:nowrap;">
-                    שחקנים
-                </div>
-                <div class="player-name-slot" style="flex:1;display:flex;justify-content:flex-end;"></div>
+            <div style="font-weight:bold; margin-bottom:12px;">
+                שחקנים
             </div>
 
             <div class="table-players-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px;"></div>
-
-            <div class="keyboard-slot" style="display:none;margin-bottom:15px;"></div>
 
             <div class="add-player-row" style="margin-bottom:15px;"></div>
 
@@ -1717,8 +1517,6 @@ updateGameTableTimer();
     const playerNames = draftPlayerNames.get(table.id);
     const playersListEl = details.querySelector(".table-players-list");
     const addPlayerRow = details.querySelector(".add-player-row");
-    const playerNameSlot = details.querySelector(".player-name-slot");
-    const keyboardSlot = details.querySelector(".keyboard-slot");
 
     function renderPlayerChips() {
         playersListEl.innerHTML = "";
@@ -1746,15 +1544,8 @@ updateGameTableTimer();
         });
     }
 
-    function closeKeyboard() {
-        keyboardSlot.innerHTML = "";
-        keyboardSlot.style.display = "none";
-    }
-
     function showAddPlayerButton() {
         addPlayerRow.innerHTML = "";
-        playerNameSlot.innerHTML = "";
-        closeKeyboard();
 
         const addPlayerBtn = document.createElement("button");
         addPlayerBtn.type = "button";
@@ -1769,34 +1560,11 @@ updateGameTableTimer();
 
     function showAddPlayerForm() {
         addPlayerRow.innerHTML = "";
-        playerNameSlot.innerHTML = "";
-        closeKeyboard();
-
-        const inputRow = document.createElement("div");
-        inputRow.style.cssText = "display:flex;gap:6px;width:100%;";
 
         const input = document.createElement("input");
         input.type = "text";
         input.placeholder = "שם השחקן";
-        input.inputMode = "none";
-        input.style.cssText = "flex:1;min-width:0;";
-
-        const keyboardBtn = document.createElement("button");
-        keyboardBtn.type = "button";
-        keyboardBtn.textContent = "⌨️";
-        keyboardBtn.style.cssText =
-            "padding:7px 10px;background:#374151;color:white;font-size:18px;";
-        keyboardBtn.addEventListener("click", function() {
-            if (keyboardSlot.style.display === "block") {
-                closeKeyboard();
-                return;
-            }
-            openVirtualKeyboard(input, { container: keyboardSlot, onDone: confirmAdd });
-        });
-
-        inputRow.appendChild(input);
-        inputRow.appendChild(keyboardBtn);
-        playerNameSlot.appendChild(inputRow);
+        input.style.cssText = "width:100%;margin-bottom:8px;";
 
         const actions = document.createElement("div");
         actions.style.cssText = "display:flex;gap:8px;";
@@ -1832,6 +1600,7 @@ updateGameTableTimer();
 
         actions.appendChild(confirmBtn);
         actions.appendChild(cancelBtn);
+        addPlayerRow.appendChild(input);
         addPlayerRow.appendChild(actions);
         input.focus();
     }
